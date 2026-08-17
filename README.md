@@ -1,10 +1,10 @@
 # RobotDebug — 机器人数据监控与参数调节一体机
 
-> 一个基于 Qt 6 的上位机软件，通过串口/TCP 实时采集下位机（ESP32/STM32/PLC）的传感器数据并绘制 8 通道波形，同时支持在线调节 PID 参数。配套 ESP32 测试固件，无需真实机器人即可完整演示。
+> 基于 Qt 6 的上位机软件，通过串口/TCP 实时采集下位机（ESP32/STM32/PLC）的传感器数据并绘制 8 通道波形，同时支持在线调节 PID 参数。配套 ESP32 测试固件，无需真实机器人即可完整演示。
 
 ---
 
-## ✨ 功能特性
+## 功能特性
 
 ### 实时数据采集与可视化
 - **8 通道实时波形**：基于 QCustomPlot，50Hz 刷新率，支持拖拽缩放
@@ -29,7 +29,7 @@
 
 ---
 
-## 🖼️ 截图
+## 截图
 
 > 在此插入软件运行截图
 
@@ -42,7 +42,7 @@
 
 ---
 
-## 🏗️ 系统架构
+## 系统架构
 
 ```
 ┌─ MainWindow（主线程，只管 UI）─────────────────────────────────┐
@@ -103,7 +103,7 @@
 
 ---
 
-## 📁 目录结构
+## 目录结构
 
 ```
 RobotDebug/
@@ -141,13 +141,11 @@ RobotDebug/
 
 ---
 
-## 🚀 快速开始
+## 快速开始
 
-### 方式一：直接运行预编译版本（无需编译）
+### 方式一：下载预编译版本（无需编译）
 
-1. 下载 `RobotDebug` 发布包（包含 exe 和所需 Qt DLL）
-2. 双击 `RobotDebug.exe` 运行
-3. 点击工具栏「演示模式」按钮，即可看到 8 通道正弦波波形
+从 [Releases](https://github.com/MorandiBian/RobotDebug/releases) 下载最新发布包，解压后双击 `RobotDebug.exe` 即可运行，无需安装 Qt。点击工具栏「演示模式」按钮即可看到 8 通道正弦波波形。
 
 ### 方式二：从源码编译
 
@@ -188,7 +186,7 @@ mingw32-make -j4
 
 ---
 
-## 📡 通信协议
+## 通信协议
 
 ### 帧格式
 
@@ -230,7 +228,7 @@ for (byte b : data) chksum ^= b;
 
 ---
 
-## ⚙️ 配置文件
+## 配置文件
 
 `config.json` 存储默认 PID 参数，程序启动时自动加载：
 
@@ -255,7 +253,7 @@ for (byte b : data) chksum ^= b;
 
 ---
 
-## 🔌 ESP32 下位机固件
+## ESP32 下位机固件
 
 ### robot_esp32_test.ino（完整版）
 
@@ -278,7 +276,7 @@ for (byte b : data) chksum ^= b;
 
 ---
 
-## 🛠️ 技术栈
+## 技术栈
 
 | 组件 | 技术 | 版本 |
 |------|------|------|
@@ -292,7 +290,7 @@ for (byte b : data) chksum ^= b;
 
 ---
 
-## 📖 开发指南
+## 开发指南
 
 详细开发文档见：
 - `README_开发指南_01_架构总览.md` — 架构与设计思路
@@ -302,11 +300,11 @@ for (byte b : data) chksum ^= b;
 ### 多线程铁律
 
 ```
-✅ 允许：子线程中操作 QSerialPort / QTcpSocket
-✅ 允许：主线程中操作 QWidget / QCustomPlot
-❌ 禁止：子线程中操作任何 QWidget 子类
-❌ 禁止：子线程中调用 m_plot->replot()
-✅ 正确做法：子线程 emit 信号 → 主线程槽函数操作 UI
+允许：子线程中操作 QSerialPort / QTcpSocket
+允许：主线程中操作 QWidget / QCustomPlot
+禁止：子线程中操作任何 QWidget 子类
+禁止：子线程中调用 m_plot->replot()
+正确做法：子线程 emit 信号 → 主线程槽函数操作 UI
 ```
 
 ### 编码规范
@@ -318,7 +316,7 @@ for (byte b : data) chksum ^= b;
 
 ---
 
-## 📦 发布说明
+## 发布说明
 
 预编译发布包包含：
 - `RobotDebug.exe` — 主程序
@@ -326,17 +324,11 @@ for (byte b : data) chksum ^= b;
 - `platforms/` / `imageformats/` / `styles/` / `iconengines/` — Qt 插件
 - `config.json` — 默认配置
 
-将整个文件夹复制到任意位置，双击 exe 即可运行，无需安装 Qt。
+将整个文件夹复制到任意位置，双击 exe 即可运行，无需安装 Qt。最新发布版本见 [Releases](https://github.com/MorandiBian/RobotDebug/releases)。
 
 ---
 
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request。
-
----
-
-## 📄 License
+## License
 
 本项目使用 **GPL v3** 许可证（因 QCustomPlot 库为 GPL）。
 
@@ -344,7 +336,7 @@ for (byte b : data) chksum ^= b;
 
 ---
 
-## 👤 作者
+## 作者
 
 **MorandiBian**
 
