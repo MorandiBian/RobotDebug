@@ -1,0 +1,33 @@
+# Build output
+build/
+debug/
+release/
+*.o
+*.obj
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.user
+*.user.*
+*.autosave
+*.qmake.stash
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# ESP32 build output
+esp32_test/*/build/
+esp32_test/*/*.bin
+esp32_test/*/*.elf
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Release package (not in repo)
+RobotDebug-release/
