@@ -1,11 +1,23 @@
 #include "ui/parameterpanel.h"
 #include "ui_parameterpanel.h"
+#include <QVBoxLayout>
 
 ParameterPanel::ParameterPanel(QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::ParameterPanel)
 {
     ui->setupUi(this);   // Designer 拖的所有控件都在这里创建
+
+    // Designer 中三个表单容器原本采用固定 geometry，窗口缩放后会被标签页裁剪。
+    // 把它们纳入各自页面的布局，让五行参数始终随可用空间伸缩。
+    auto installPageLayout = [](QWidget *page, QWidget *form) {
+        auto *layout = new QVBoxLayout(page);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->addWidget(form);
+    };
+    installPageLayout(ui->tab,   ui->formLayoutWidget);
+    installPageLayout(ui->tab_2, ui->formLayoutWidget_2);
+    installPageLayout(ui->tab_3, ui->formLayoutWidget_3);
 
     // 把 .ui 里的控件指针收进 PidWidgets，load/collect 才好批量处理
     m_positionWidgets = { ui->posSpinKp,   ui->posSliderKp,

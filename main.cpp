@@ -27,18 +27,13 @@ int main(int argc, char *argv[])
 
     MainWindow w;
 
-    // 窗口自适应屏幕：设计尺寸 1400x900 在高 DPI 缩放的屏幕上会超出物理屏幕，
-    // 导致窗口被压缩、文字变形重叠。启动时把窗口物理尺寸限制在屏幕可用区内。
+    // QScreen::availableGeometry() 与 QWidget::size() 都使用设备无关坐标，
+    // 不能再乘除 devicePixelRatio，否则高 DPI 屏幕会被重复缩放并导致界面截断。
     if (QScreen *scr = QApplication::primaryScreen()) {
         const QRect avail = scr->availableGeometry();
-        // Qt 6.10+ Windows 原生 DPI 感知下，QScreen 几何返回物理像素（dpr=1.5 时
-        // avail=1707x1019）。以窗口物理尺寸 = 逻辑尺寸 × dpr 与屏幕物理尺寸比较。
-        const double dpr = scr->devicePixelRatio();
-        const int physW = qRound(w.width() * dpr);
-        const int physH = qRound(w.height() * dpr);
-        if (physW > avail.width() || physH > avail.height()) {
-            w.resize(qMin(w.width(), qRound(avail.width() / dpr)),
-                     qMin(w.height(), qRound(avail.height() / dpr)));
+        if (w.width() > avail.width() || w.height() > avail.height()) {
+            w.resize(qMin(w.width(), avail.width()),
+                     qMin(w.height(), avail.height()));
         }
     }
     w.show();

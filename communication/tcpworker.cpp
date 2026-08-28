@@ -10,11 +10,11 @@ TcpWorker::~TcpWorker()
 {
     // 只做资源清理，不发信号（析构时发射信号不安全）
     if (m_clientSocket) {
-        m_clientSocket->deleteLater();
+        delete m_clientSocket;
         m_clientSocket = nullptr;
     }
     if (m_server) {
-        m_server->deleteLater();
+        delete m_server;
         m_server = nullptr;
     }
 }
@@ -25,7 +25,7 @@ void TcpWorker::startServer(int port)
         stopServer();
     }
 
-    m_server = new QTcpServer();
+    m_server = new QTcpServer(this);
     connect(m_server,&QTcpServer::newConnection,
             this,&TcpWorker::onNewConnection);
     if(m_server->listen(QHostAddress::Any,port)){
@@ -42,18 +42,18 @@ void TcpWorker::stopServer()
 {
     //先让客户端断开连接
     if(m_clientSocket){
-        // 先取局部指针并置空，防止 disconnected 信号同步触发
-        // onClientDisconnected 时（它也会置空 m_clientSocket）产生空指针操作
         QTcpSocket *sock = m_clientSocket;
         m_clientSocket = nullptr;
-        sock->disconnectFromHost();
-        sock->deleteLater();
+        disconnect(sock, nullptr, this, nullptr);
+        sock->abort();
+        delete sock;
+        emit clientDisconnected();
     }
 
     //然后关闭服务器
     if(m_server){
         m_server->close();
-        m_server->deleteLater();
+        delete m_server;
         m_server = nullptr;
         emit statusChanged("TCP服务器已停止");
         emit serverStopped();
@@ -64,8 +64,12 @@ void TcpWorker::stopServer()
 void TcpWorker::sendToClient(const QByteArray &data)
 {
     if(m_clientSocket && m_clientSocket->state() == QAbstractSocket::ConnectedState){
-        m_clientSocket->write(data);
-        m_clientSocket->flush();
+        const qint64 queued = m_clientSocket->write(data);
+        if (queued != data.size()) {
+            emit errorOccurred("TCP发送失败：" + m_clientSocket->errorString());
+        } else {
+            m_clientSocket->flush();
+        }
     }else{
         emit errorOccurred("无客户端连接，发送失败");
     }

@@ -4,16 +4,19 @@
 ConnectionManager::ConnectionManager(QObject *parent)
     :QObject(parent)
 {
-    //协议解析器-->主线程
-    m_parser = new ProtocolParser(this);
-
-    //转发解析结果
-    connect(m_parser,&ProtocolParser::dataFrameReady,
-            this,&ConnectionManager::dataFrameReady);
-    connect(m_parser,&ProtocolParser::parseError,
-            this,[this](const QString &msg){
-        emit logMessage(msg,"WARN");
-    });
+    // 串口与 TCP 是两条独立字节流，必须分别拼帧。
+    m_serialParser = new ProtocolParser(this);
+    m_tcpParser = new ProtocolParser(this);
+    auto connectParser = [this](ProtocolParser *parser, const QString &source) {
+        connect(parser, &ProtocolParser::dataFrameReady,
+                this, &ConnectionManager::dataFrameReady);
+        connect(parser, &ProtocolParser::parseError,
+                this, [this, source](const QString &msg) {
+            emit logMessage(source + "协议解析失败: " + msg, "WARN");
+        });
+    };
+    connectParser(m_serialParser, "串口");
+    connectParser(m_tcpParser, "TCP");
 
     //串口线程
     m_serialThread = new QThread(this);
@@ -26,7 +29,7 @@ ConnectionManager::ConnectionManager(QObject *parent)
 
     //收到数据，喂给解析器
     connect(m_serialWorker,&SerialWorker::dataReceived,
-            m_parser,&ProtocolParser::feedData);
+            m_serialParser,&ProtocolParser::feedData);
     // 同时统计原始字节数（诊断 fps 波动用）
     connect(m_serialWorker,&SerialWorker::dataReceived,
             this,[this](const QByteArray &data){
@@ -45,7 +48,6 @@ ConnectionManager::ConnectionManager(QObject *parent)
     connect(m_serialWorker,&SerialWorker::statusChanged,
             this,[this](const QString &msg){
                 emit logMessage(msg,"INFO");
-        emit statusChanged(msg);
     });
 
     connect(m_serialWorker,&SerialWorker::errorOccurred,
@@ -61,6 +63,7 @@ ConnectionManager::ConnectionManager(QObject *parent)
     connect(m_serialWorker,&SerialWorker::portClosed,
             this,[this](){
         m_serialActive = false;
+        m_serialParser->reset();
         emit serialClosed();                   // 转发给主窗口恢复状态栏/按钮
     });
 
@@ -74,7 +77,7 @@ ConnectionManager::ConnectionManager(QObject *parent)
     connect(m_tcpThread,&QThread::finished,
             m_tcpWorker,&QObject::deleteLater);
     connect(m_tcpWorker, &TcpWorker::dataReceived,
-            m_parser, &ProtocolParser::feedData);
+            m_tcpParser, &ProtocolParser::feedData);
 
     connect(this,&ConnectionManager::requestTcpStart,
             m_tcpWorker,&TcpWorker::startServer);
@@ -91,7 +94,11 @@ ConnectionManager::ConnectionManager(QObject *parent)
     connect(m_tcpWorker, &TcpWorker::serverStarted,
             this, &ConnectionManager::tcpServerStarted);
     connect(m_tcpWorker, &TcpWorker::serverStopped,
-            this, &ConnectionManager::tcpServerStopped);
+            this, [this]() {
+                m_tcpActive = false;
+                m_tcpParser->reset();
+                emit tcpServerStopped();
+            });
     connect(m_tcpWorker, &TcpWorker::errorOccurred,
             this, [this](const QString &msg) {
                 emit logMessage(msg, "ERROR");
@@ -104,6 +111,7 @@ ConnectionManager::ConnectionManager(QObject *parent)
     connect(m_tcpWorker, &TcpWorker::clientDisconnected,
             this, [this]() {
                 m_tcpActive = false;
+                m_tcpParser->reset();
                 emit tcpClientDisconnected();
             });
 
@@ -152,16 +160,19 @@ void ConnectionManager::stopTcpServer()
     m_tcpActive = false;
 }
 
-void ConnectionManager::sendCommand(const QByteArray &data)
+bool ConnectionManager::sendCommand(const QByteArray &data)
 {
     // 优先通过串口发送；串口不可用则尝试 TCP（与头文件注释"优先串口，后TCP"一致）。
     // 若两者都活跃只走串口，避免下位机收到重复指令。
     if (m_serialActive) {
         emit requestSerialSend(data);
+        return true;
     } else if (m_tcpActive) {
         emit requestTcpSend(data);
+        return true;
     } else {
         emit logMessage("无活跃连接，发送失败", "WARN");
+        return false;
     }
 }
 

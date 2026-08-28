@@ -29,6 +29,8 @@ WaveformView::~WaveformView()
 
 void WaveformView::appendData(const QVector<float> &channels)
 {
+    if (!m_plot || m_graphs.isEmpty()) return;
+
     // 直接把数据增量写入 QCPGraph 内部容器，
     // 避免 m_dataX/m_dataY 的 O(n) removeFirst 和 onRefresh 的 setData 全量拷贝。
     for(int i = 0;i<channels.size()&&i<8;i++){
@@ -43,6 +45,8 @@ void WaveformView::appendData(const QVector<float> &channels)
 
 void WaveformView::clear()
 {
+    if (!m_plot) return;
+
     for(int i = 0;i < 8;i++){
         m_graphs[i]->data()->clear();
     }
@@ -60,7 +64,7 @@ void WaveformView::setChannelVisible(int channel, bool visible)
 
 void WaveformView::setMaxPoints(int n)
 {
-    m_maxPoints = n;
+    m_maxPoints = qMax(1, n);
 }
 
 void WaveformView::onRefresh()
@@ -68,8 +72,13 @@ void WaveformView::onRefresh()
     // 兜底：m_plot 在构造期判空失败时为 nullptr，避免段错误
     if (!m_plot || m_graphs.size() < 8) return;
 
+    // 实时模式下让 X 轴跟随最新数据；用户拖拽/缩放后暂停跟随，双击恢复。
+    if (m_autoFollow && m_pointCount > m_visiblePoints) {
+        const double latest = m_pointCount - 1;
+        m_plot->xAxis->setRange(latest - m_visiblePoints, latest);
+    }
+
     // 数据已由 appendData 增量写入 QCPGraph，这里只做重绘。
-    // 不再每次 setData 全量拷贝 8×5000 个 double。
     m_plot->replot();
 }
 
@@ -100,6 +109,16 @@ void WaveformView::setUpPlot()
     m_plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     m_plot->axisRect()->setRangeDrag(Qt::Horizontal);
     m_plot->axisRect()->setRangeZoom(Qt::Horizontal);
+    m_plot->setToolTip("拖拽或滚轮缩放可暂停自动跟随，双击恢复实时跟随");
+    connect(m_plot, &QCustomPlot::mousePress, this, [this](QMouseEvent *) {
+        m_autoFollow = false;
+    });
+    connect(m_plot, &QCustomPlot::mouseWheel, this, [this](QWheelEvent *) {
+        m_autoFollow = false;
+    });
+    connect(m_plot, &QCustomPlot::mouseDoubleClick, this, [this](QMouseEvent *) {
+        m_autoFollow = true;
+    });
 
     // === 图例 ===
     m_plot->legend->setVisible(true);

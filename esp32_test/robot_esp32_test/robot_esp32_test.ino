@@ -24,12 +24,16 @@
 #include <freertos/task.h>
 #include <freertos/queue.h>
 
-// ---------- 网络配置（改成你自己的） ----------
-#define WIFI_SSID       "FAST_7C24"          // WiFi 名称
-#define WIFI_PASSWORD   "byh070719"        // WiFi 密码
-#define TCP_SERVER_IP   "192.168.1.167"       // 上位机电脑的局域网 IP（cmd 里 ipconfig 查）
-#define TCP_SERVER_PORT 9527                  // 与上位机"启动TCP"时输入的端口一致
-// ---------------------------------------------
+// 复制 wifi_config.example.h 为 wifi_config.h 并填写本机信息。
+// wifi_config.h 已被 .gitignore 排除，避免把真实网络凭据提交到仓库。
+#if __has_include("wifi_config.h")
+#include "wifi_config.h"
+#else
+#define WIFI_SSID       ""
+#define WIFI_PASSWORD   ""
+#define TCP_SERVER_IP   "192.168.1.100"
+#define TCP_SERVER_PORT 9527
+#endif
 
 #define UART_BAUD     115200
 #define SEND_INTERVAL 20          // 上报周期 ms（50Hz）
@@ -182,23 +186,27 @@ void commTask(void *param)
     (void)param;
 
     // ---- WiFi 连接 ----
-    Serial.printf("[ESP32] 正在连接 WiFi %s ...\r\n", WIFI_SSID);
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    if (strlen(WIFI_SSID) > 0) {
+        Serial.printf("[ESP32] 正在连接 WiFi %s ...\r\n", WIFI_SSID);
+        WiFi.mode(WIFI_STA);
+        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-    unsigned long t0 = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 10000) {
-        vTaskDelay(pdMS_TO_TICKS(500));
-        Serial.print(".");
-    }
+        unsigned long t0 = millis();
+        while (WiFi.status() != WL_CONNECTED && millis() - t0 < 10000) {
+            vTaskDelay(pdMS_TO_TICKS(500));
+            Serial.print(".");
+        }
 
-    if (WiFi.status() == WL_CONNECTED) {
-        Serial.printf("\r\n[ESP32] WiFi 已连接，本机 IP: %s\r\n",
-                      WiFi.localIP().toString().c_str());
-        vTaskDelay(pdMS_TO_TICKS(2000));   // 等网络栈稳定
-        lastTcpAttempt = millis();
+        if (WiFi.status() == WL_CONNECTED) {
+            Serial.printf("\r\n[ESP32] WiFi 已连接，本机 IP: %s\r\n",
+                          WiFi.localIP().toString().c_str());
+            vTaskDelay(pdMS_TO_TICKS(2000));   // 等网络栈稳定
+            lastTcpAttempt = millis();
+        } else {
+            Serial.printf("\r\n[ESP32] WiFi 连接失败，仅使用串口模式\r\n");
+        }
     } else {
-        Serial.printf("\r\n[ESP32] WiFi 连接失败（检查 SSID/密码），仅使用串口模式\r\n");
+        Serial.println("[ESP32] 未配置 wifi_config.h，仅使用串口模式");
     }
 
     // ---- 主循环：TCP 管理 + 收发（全任务唯一 IO） ----

@@ -3,6 +3,7 @@
 
 #include <QMainWindow>
 #include <QTimer>
+#include <QString>
 
 #include "ui/waveformview.h"
 #include "ui/parameterpanel.h"
@@ -63,6 +64,7 @@ private:
     ConnectionManager     *m_commMgr    = nullptr;
     ConfigManager         *m_configMgr  = nullptr;
     DataBuffer            *m_dataBuffer = nullptr;
+    QString                m_configPath;
 
     // 演示模式
     QTimer *m_demoTimer = nullptr;
@@ -77,6 +79,8 @@ private:
     qint64  m_lastFrameMs = 0;      // 上一帧到达的毫秒时间戳
     int     m_rxBytesThisSec = 0;   // 本秒收到的原始字节数（由 onRawData 累加）
     bool    m_diagEnabled = false;  // 是否启用诊断日志（避免演示模式刷屏）
+    bool    m_serialDiagActive = false;
+    bool    m_tcpDiagActive = false;
 };
 
 #endif // MAINWINDOW_H

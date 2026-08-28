@@ -37,7 +37,7 @@ public:
     bool loadFromFile(const QString &path);
 
     //保存配置到JSON文件
-    bool saveToFile(const QString &path) const;
+    bool saveToFile(const QString &path);
 
     //将当前配置指令化为下位机指令帧
     QByteArray configToCommand() const;

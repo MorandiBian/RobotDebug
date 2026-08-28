@@ -9,6 +9,8 @@
 #include <QCoreApplication>
 #include <QSerialPortInfo>
 #include <QDateTime>
+#include <QDir>
+#include <QStandardPaths>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -48,6 +50,13 @@ MainWindow::MainWindow(QWidget *parent)
         "    stop:0 #4080C0, stop:0.5 #185FA5, stop:1 #4080C0);"
         "}"
     );
+    // 给实时图/PID 面板保留足够的初始高度，日志区仍可由用户拖动调整。
+    ui->vSplitter->setStretchFactor(0, 3);
+    ui->vSplitter->setStretchFactor(1, 1);
+    ui->vSplitter->setSizes({650, 250});
+    ui->hSplitter->setStretchFactor(0, 7);
+    ui->hSplitter->setStretchFactor(1, 3);
+    ui->hSplitter->setSizes({980, 420});
 
     // ===== 2. 获取 .ui 中提升的自定义控件（uic 已生成成员，直接取） =====
     m_waveform   = ui->waveformView;
@@ -67,25 +76,34 @@ MainWindow::MainWindow(QWidget *parent)
     setupConnections();
 
     // ===== 6. 加载配置文件 =====
-    // 工作目录可能是项目根（命令行）、构建目录（Qt Creator）、exe 目录（双击），
-    // 依次回退查找 config.json，保证任何启动方式都能加载。
-    QString cfgPath = "config.json";
-    if (!QFile::exists(cfgPath)) {
-        const QString appDir = QCoreApplication::applicationDirPath();
-        const QStringList candidates = {
-            appDir + "/config.json",        // 与 exe 同目录
-            appDir + "/../config.json",     // build/xxx-Debug/debug → 构建输出目录
-            appDir + "/../../config.json",  // build/xxx-Debug → 项目根目录
-            appDir + "/../../../config.json",
-        };
-        for (const QString &c : candidates) {
-            if (QFile::exists(c)) {
-                cfgPath = c;
-                break;
-            }
+    // 用户配置写入系统可写配置目录，避免从只读发布目录启动时保存失败。
+    const QString configDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (!configDir.isEmpty() && QDir().mkpath(configDir)) {
+        m_configPath = QDir(configDir).filePath("config.json");
+    } else {
+        m_configPath = QDir(QCoreApplication::applicationDirPath()).filePath("config.json");
+    }
+
+    QString loadPath;
+    const QString appDir = QCoreApplication::applicationDirPath();
+    const QStringList candidates = {
+        m_configPath,                         // 用户上次保存的配置
+        QDir::current().filePath("config.json"),
+        appDir + "/config.json",             // 便携发布包
+        appDir + "/../config.json",          // Qt Creator 构建目录
+        appDir + "/../../config.json",
+        appDir + "/../../../config.json",
+    };
+    for (const QString &candidate : candidates) {
+        if (QFile::exists(candidate)) {
+            loadPath = QDir::cleanPath(candidate);
+            break;
         }
     }
-    m_configMgr->loadFromFile(cfgPath);
+    if (loadPath.isEmpty() || !m_configMgr->loadFromFile(loadPath)) {
+        m_paramPanel->loadConfig(m_configMgr->config());
+        m_logPanel->appendLog("未找到有效配置文件，已使用内置默认参数", LogPanel::WARN);
+    }
 
     // ===== 7. 演示模式定时器 =====
     m_demoTimer = new QTimer(this);
@@ -133,14 +151,16 @@ void MainWindow::setupConnections()
                 ui->actSerialClose->setEnabled(true);
                 ui->statusSerial->setText("串口: " + port + " 已连接");
                 m_logPanel->appendLog("串口已打开: " + port, LogPanel::INFO);
-                m_diagEnabled = true;   // 串口打开时启用诊断日志
+                m_serialDiagActive = true;
+                m_diagEnabled = m_serialDiagActive || m_tcpDiagActive;
             });
     connect(m_commMgr, &ConnectionManager::serialClosed,
             this, [this]() {
                 ui->actSerialOpen->setEnabled(true);
                 ui->actSerialClose->setEnabled(false);
                 ui->statusSerial->setText("串口: 未连接");
-                m_diagEnabled = false;  // 串口关闭时禁用诊断日志
+                m_serialDiagActive = false;
+                m_diagEnabled = m_serialDiagActive || m_tcpDiagActive;
             });
 
     // TCP 服务器监听状态 → 切换 启动/停止 按钮
@@ -148,21 +168,29 @@ void MainWindow::setupConnections()
             this, [this]() {
                 ui->actTcpStart->setEnabled(false);
                 ui->actTcpStop->setEnabled(true);
+                ui->statusTcp->setText("TCP: 监听中（无客户端）");
             });
     connect(m_commMgr, &ConnectionManager::tcpServerStopped,
             this, [this]() {
                 ui->actTcpStart->setEnabled(true);
                 ui->actTcpStop->setEnabled(false);
+                ui->statusTcp->setText("TCP: 未监听");
+                m_tcpDiagActive = false;
+                m_diagEnabled = m_serialDiagActive || m_tcpDiagActive;
             });
 
     // TCP 客户端连接/断开 → 只更新状态栏文本
     connect(m_commMgr, &ConnectionManager::tcpClientConnected,
             this, [this](const QString &addr) {
                 ui->statusTcp->setText("TCP: " + addr);
+                m_tcpDiagActive = true;
+                m_diagEnabled = m_serialDiagActive || m_tcpDiagActive;
             });
     connect(m_commMgr, &ConnectionManager::tcpClientDisconnected,
             this, [this]() {
                 ui->statusTcp->setText("TCP: 监听中（无客户端）");
+                m_tcpDiagActive = false;
+                m_diagEnabled = m_serialDiagActive || m_tcpDiagActive;
             });
     connect(m_commMgr, &ConnectionManager::statusChanged,
             this, [this](const QString &msg) {
@@ -225,8 +253,8 @@ void MainWindow::onDataFrame(quint8 cmd, QVector<float> channels)
 void MainWindow::onSaveConfig(const RobotConfig &cfg)
 {
     m_configMgr->setConfig(cfg);
-    if (m_configMgr->saveToFile("config.json")) {
-        m_logPanel->appendLog("配置已保存到 config.json", LogPanel::INFO);
+    if (m_configMgr->saveToFile(m_configPath)) {
+        m_logPanel->appendLog("配置已保存到 " + m_configPath, LogPanel::INFO);
     } else {
         m_logPanel->appendLog("配置保存失败！", LogPanel::ERROR);
     }
@@ -236,10 +264,11 @@ void MainWindow::onSendConfig(const RobotConfig &cfg)
 {
     m_configMgr->setConfig(cfg);
     QByteArray cmd = m_configMgr->configToCommand();
-    m_commMgr->sendCommand(cmd);
-    m_logPanel->appendLog(
-        QString("已发送参数命令到下位机（%1 字节）").arg(cmd.size()),
-        LogPanel::INFO);
+    if (m_commMgr->sendCommand(cmd)) {
+        m_logPanel->appendLog(
+            QString("参数命令已提交发送（%1 字节）").arg(cmd.size()),
+            LogPanel::INFO);
+    }
 }
 
 // ============================
@@ -273,7 +302,7 @@ void MainWindow::onOpenSerial()
 void MainWindow::onCloseSerial()
 {
     m_commMgr->stopSerial();
-    m_logPanel->appendLog("串口已关闭", LogPanel::INFO);
+    m_logPanel->appendLog("正在关闭串口...", LogPanel::INFO);
 }
 
 void MainWindow::onStartTcp()
@@ -289,7 +318,7 @@ void MainWindow::onStartTcp()
 void MainWindow::onStopTcp()
 {
     m_commMgr->stopTcpServer();
-    m_logPanel->appendLog("TCP 服务器已停止", LogPanel::INFO);
+    m_logPanel->appendLog("正在停止 TCP 服务器...", LogPanel::INFO);
 }
 
 void MainWindow::onToggleDemo()
@@ -297,11 +326,11 @@ void MainWindow::onToggleDemo()
     if (m_demoTimer->isActive()) {
         m_demoTimer->stop();
         ui->actDemo->setChecked(false);
-        m_logPanel->appendLog("🎬 演示模式已停止", LogPanel::INFO);
+        m_logPanel->appendLog("演示模式已停止", LogPanel::INFO);
     } else {
         m_demoTimer->start(20);  // 20ms = 50fps
         ui->actDemo->setChecked(true);
-        m_logPanel->appendLog("🎬 演示模式已启动（50fps，生成模拟正弦波数据）", LogPanel::INFO);
+        m_logPanel->appendLog("演示模式已启动（50fps，生成模拟正弦波数据）", LogPanel::INFO);
     }
 }
 

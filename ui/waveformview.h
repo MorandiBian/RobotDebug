@@ -48,6 +48,8 @@ private:
     QTimer *m_refreshTimer;
     int m_pointCount = 0;//当前采样点数目，以X轴为基准
     int m_maxPoints = 5000;//每条曲线最多保留点数
+    int m_visiblePoints = 500; // 自动跟随时显示的采样点数
+    bool m_autoFollow = true;  // 拖拽/缩放暂停，双击恢复
 
 };
 

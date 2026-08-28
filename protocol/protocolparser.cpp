@@ -58,7 +58,8 @@ bool ProtocolParser::tryParseFrame()
     //没有问题则为CMD和LEN初始化
     quint8 CMD = (quint8)m_buffer[2];
     //小端合并
-    quint16 LEN = (quint16)m_buffer[3]|((quint8)m_buffer[4]<<8);
+    const quint16 LEN = static_cast<quint16>(static_cast<quint8>(m_buffer[3]))
+                        | (static_cast<quint16>(static_cast<quint8>(m_buffer[4])) << 8);
 
     //校验LEN上限（MAX_DATA_LEN 在 .h 中定义，ConfigManager 与解析端共用）；
     //且必须是4的倍数（否则float解析会截断）

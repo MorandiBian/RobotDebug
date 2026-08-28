@@ -23,6 +23,8 @@ ui_*.h
 esp32_test/*/build/
 esp32_test/*/*.bin
 esp32_test/*/*.elf
+# 本机 Wi-Fi/TCP 凭据（提交 wifi_config.example.h，不提交真实配置）
+esp32_test/robot_esp32_test/wifi_config.h
 
 # OS
 .DS_Store

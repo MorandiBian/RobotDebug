@@ -25,7 +25,7 @@ public:
     void stopTcpServer();
 
     //发送数据-->活跃连接（优先串口，后TCP）
-    void sendCommand(const QByteArray &data);
+    bool sendCommand(const QByteArray &data);
 
 
 signals:
@@ -70,8 +70,9 @@ signals:
 
 
 private:
-    //协议解析器（主线程）
-    ProtocolParser *m_parser;
+    // 两种传输各自维护拼帧状态，避免串口/TCP 字节流互相穿插。
+    ProtocolParser *m_serialParser;
+    ProtocolParser *m_tcpParser;
 
     //串口
     QThread *m_serialThread;

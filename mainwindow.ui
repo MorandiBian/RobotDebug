@@ -13,62 +13,6 @@
   <property name="windowTitle">
    <string>机器人数据监控与参数调节一体机 v1.0</string>
   </property>
-  <!-- ===== 工具栏 ===== -->
-  <widget class="QToolBar" name="mainToolBar">
-   <property name="movable">
-    <bool>false</bool>
-   </property>
-   <property name="styleSheet">
-    <string>QToolBar { background: #F0F0F0; border-bottom: 1px solid #C0C0C0; spacing: 4px; padding: 2px; }</string>
-   </property>
-   <attribute name="toolBarArea">
-    <enum>TopToolBarArea</enum>
-   </attribute>
-   <attribute name="toolBarBreak">
-    <bool>false</bool>
-   </attribute>
-   <addaction name="actSerialOpen"/>
-   <addaction name="actSerialClose"/>
-   <addaction name="separator"/>
-   <addaction name="actTcpStart"/>
-   <addaction name="actTcpStop"/>
-   <addaction name="separator"/>
-   <addaction name="actDemo"/>
-  </widget>
-
-  <!-- ===== 状态栏（三个标签直接拖进状态栏） ===== -->
-  <widget class="QStatusBar" name="statusBar">
-   <property name="styleSheet">
-    <string>QStatusBar { background: #FFFFFF; border-top: 1px solid #D0D0D0; color: #000;
-                    font-size: 14px; }</string>
-   </property>
-   <widget class="QLabel" name="statusSerial">
-    <property name="text">
-     <string>串口: 未连接</string>
-    </property>
-    <property name="styleSheet">
-     <string>padding: 2px 20px; color: #000; font-size: 14px; background: #FFFFFF;</string>
-    </property>
-   </widget>
-   <widget class="QLabel" name="statusTcp">
-    <property name="text">
-     <string>TCP: 未监听</string>
-    </property>
-    <property name="styleSheet">
-     <string>padding: 2px 20px; color: #000; font-size: 14px; background: #FFFFFF;</string>
-    </property>
-   </widget>
-   <widget class="QLabel" name="statusFps">
-    <property name="text">
-     <string>帧率: 0 fps</string>
-    </property>
-    <property name="styleSheet">
-     <string>padding: 2px 20px; color: #000; font-size: 14px; background: #FFFFFF;</string>
-    </property>
-   </widget>
-  </widget>
-
-  <!-- ===== 中央区域 ===== -->
   <widget class="QWidget" name="centralWidget">
    <layout class="QVBoxLayout" name="centralLayout">
     <property name="spacing">
@@ -87,35 +31,33 @@
      <number>0</number>
     </property>
     <item>
-     <!-- 垂直分割：主区(上) / 日志(下) -->
      <widget class="QSplitter" name="vSplitter">
       <property name="orientation">
-       <enum>Qt::Vertical</enum>
-      </property>
-      <property name="handleWidth">
-       <number>8</number>
+       <enum>Qt::Orientation::Vertical</enum>
       </property>
       <property name="opaqueResize">
        <bool>true</bool>
+      </property>
+      <property name="handleWidth">
+       <number>8</number>
       </property>
       <property name="childrenCollapsible">
        <bool>false</bool>
       </property>
       <widget class="QSplitter" name="hSplitter">
        <property name="orientation">
-        <enum>Qt::Horizontal</enum>
-       </property>
-       <property name="handleWidth">
-        <number>6</number>
+        <enum>Qt::Orientation::Horizontal</enum>
        </property>
        <property name="opaqueResize">
         <bool>true</bool>
        </property>
+       <property name="handleWidth">
+        <number>6</number>
+       </property>
        <property name="childrenCollapsible">
         <bool>false</bool>
        </property>
-       <!-- 左侧：波形图（提升为 WaveformView） -->
-       <widget class="WaveformView" name="waveformView">
+       <widget class="WaveformView" name="waveformView" native="true">
         <property name="sizePolicy">
          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
           <horstretch>7</horstretch>
@@ -123,8 +65,7 @@
          </sizepolicy>
         </property>
        </widget>
-       <!-- 右侧：参数面板（提升为 ParameterPanel） -->
-       <widget class="ParameterPanel" name="parameterPanel">
+       <widget class="ParameterPanel" name="parameterPanel" native="true">
         <property name="sizePolicy">
          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
           <horstretch>3</horstretch>
@@ -133,8 +74,7 @@
         </property>
        </widget>
       </widget>
-      <!-- 底部：日志面板（提升为 LogPanel） -->
-      <widget class="LogPanel" name="logPanel">
+      <widget class="LogPanel" name="logPanel" native="true">
        <property name="sizePolicy">
         <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
          <horstretch>0</horstretch>
@@ -146,26 +86,99 @@
     </item>
    </layout>
   </widget>
-
-  <!-- ===== 工具栏 Action 定义 ===== -->
+  <widget class="QToolBar" name="mainToolBar">
+   <property name="styleSheet">
+    <string>QToolBar { background: #F0F0F0; border-bottom: 1px solid #C0C0C0; spacing: 4px; padding: 2px; }</string>
+   </property>
+   <property name="movable">
+    <bool>false</bool>
+   </property>
+   <attribute name="toolBarArea">
+    <enum>TopToolBarArea</enum>
+   </attribute>
+   <attribute name="toolBarBreak">
+    <bool>false</bool>
+   </attribute>
+   <addaction name="actSerialOpen"/>
+   <addaction name="actSerialClose"/>
+   <addaction name="separator"/>
+   <addaction name="actTcpStart"/>
+   <addaction name="actTcpStop"/>
+   <addaction name="separator"/>
+   <addaction name="actDemo"/>
+  </widget>
+  <widget class="QStatusBar" name="statusBar">
+   <property name="styleSheet">
+    <string>QStatusBar { background: #FFFFFF; border-top: 1px solid #D0D0D0; color: #000;
+                    font-size: 14px; }</string>
+   </property>
+   <widget class="QLabel" name="statusSerial">
+    <property name="geometry">
+     <rect>
+      <x>0</x>
+      <y>0</y>
+      <width>100</width>
+      <height>30</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string>padding: 2px 20px; color: #000; font-size: 14px; background: #FFFFFF;</string>
+    </property>
+    <property name="text">
+     <string>串口: 未连接</string>
+    </property>
+   </widget>
+   <widget class="QLabel" name="statusTcp">
+    <property name="geometry">
+     <rect>
+      <x>0</x>
+      <y>0</y>
+      <width>100</width>
+      <height>30</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string>padding: 2px 20px; color: #000; font-size: 14px; background: #FFFFFF;</string>
+    </property>
+    <property name="text">
+     <string>TCP: 未监听</string>
+    </property>
+   </widget>
+   <widget class="QLabel" name="statusFps">
+    <property name="geometry">
+     <rect>
+      <x>0</x>
+      <y>0</y>
+      <width>100</width>
+      <height>30</height>
+     </rect>
+    </property>
+    <property name="styleSheet">
+     <string>padding: 2px 20px; color: #000; font-size: 14px; background: #FFFFFF;</string>
+    </property>
+    <property name="text">
+     <string>帧率: 0 fps</string>
+    </property>
+   </widget>
+  </widget>
   <action name="actSerialOpen">
    <property name="text">
-    <string>🔌 打开串口</string>
+    <string>打开串口</string>
    </property>
   </action>
   <action name="actSerialClose">
    <property name="text">
-    <string>⏹ 关闭串口</string>
+    <string>关闭串口</string>
    </property>
   </action>
   <action name="actTcpStart">
    <property name="text">
-    <string>🌐 启动TCP</string>
+    <string>启动TCP</string>
    </property>
   </action>
   <action name="actTcpStop">
    <property name="text">
-    <string>⏹ 停止TCP</string>
+    <string>停止TCP</string>
    </property>
   </action>
   <action name="actDemo">
@@ -173,12 +186,10 @@
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>🎬 演示模式</string>
+    <string>演示模式</string>
    </property>
   </action>
  </widget>
-
- <!-- ===== 自定义控件提升声明 ===== -->
  <customwidgets>
   <customwidget>
    <class>WaveformView</class>
@@ -196,7 +207,6 @@
    <header>ui/logpanel.h</header>
   </customwidget>
  </customwidgets>
-
  <resources/>
  <connections/>
 </ui>

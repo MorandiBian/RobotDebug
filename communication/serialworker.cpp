@@ -26,7 +26,7 @@ void SerialWorker::openPort(const QString &portName, int baudRate)
     }
 
     //打开串口，定参
-    m_serialPort = new QSerialPort(portName);
+    m_serialPort = new QSerialPort(portName, this);
     m_serialPort->setBaudRate(baudRate);
     m_serialPort->setDataBits(QSerialPort::Data8);
     m_serialPort->setParity(QSerialPort::NoParity);
@@ -59,8 +59,12 @@ void SerialWorker::closePort()
 void SerialWorker::sendData(const QByteArray &data)
 {
     if(m_serialPort&&m_serialPort->isOpen()){
-        m_serialPort->write(data);
-        m_serialPort->flush();
+        const qint64 queued = m_serialPort->write(data);
+        if (queued != data.size()) {
+            emit errorOccurred("串口发送失败：" + m_serialPort->errorString());
+        } else {
+            m_serialPort->flush();
+        }
     }else{
         emit errorOccurred("串口未打开，发送失败");
     }

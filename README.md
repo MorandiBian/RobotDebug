@@ -169,6 +169,14 @@ qmake RobotDebug.pro
 mingw32-make -j4
 ```
 
+核心协议、配置和环形缓冲测试位于 `tests/`，可在该目录运行：
+
+```bash
+qmake RobotDebugTests.pro
+mingw32-make -j4
+RobotDebugTests.exe
+```
+
 #### 运行
 
 ```bash
@@ -180,7 +188,7 @@ mingw32-make -j4
 ### 方式三：配合 ESP32 下位机联调
 
 1. 用 Arduino IDE 烧录 `esp32_test/robot_esp32_test/robot_esp32_test.ino` 到 ESP32
-2. 修改固件中的 WiFi 配置（SSID/密码/上位机 IP）
+2. 复制 `wifi_config.example.h` 为 `wifi_config.h`，填写 SSID、密码和上位机 IP
 3. 上位机打开串口（选择 ESP32 对应的 COM 口）
 4. 即可看到 50Hz 实时数据波形
 
@@ -249,7 +257,9 @@ for (byte b : data) chksum ^= b;
 }
 ```
 
-在参数面板点击「保存」会覆盖此文件。
+仓库根目录的 `config.json` 是开发/便携运行的初始配置。程序会优先加载用户上次保存的配置；
+点击「保存」后，配置会原子写入系统的用户配置目录，避免发布目录只读造成保存失败。
+如果外部配置缺失或损坏，程序会使用与上面一致的内置默认值。
 
 ---
 
