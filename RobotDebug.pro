@@ -1,6 +1,7 @@
 QT += widgets serialport network printsupport
 
 CONFIG += c++17
+VERSION = 1.0.3
 
 # Qt 6.11 的 libQt6EntryPoint.a（GCC 13 编译）以 dllimport 方式读 __imp___argc 桩，
 # 与本工具链 CRT 的桩初始化时机冲突，程序在进入 main 前就段错误。

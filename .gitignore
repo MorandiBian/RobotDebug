@@ -31,5 +31,6 @@ esp32_test/robot_esp32_test/wifi_config.h
 Thumbs.db
 desktop.ini
 
-# Release package (not in repo)
-RobotDebug-release/
+# Release packages are uploaded as GitHub Release assets, not tracked as source.
+/releases/
+/RobotDebug-release/

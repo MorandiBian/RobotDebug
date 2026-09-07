@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>机器人数据监控与参数调节一体机 v1.0</string>
+   <string>机器人数据监控与参数调节一体机 v1.0.3</string>
   </property>
   <widget class="QWidget" name="centralWidget">
    <layout class="QVBoxLayout" name="centralLayout">
