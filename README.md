@@ -2,26 +2,28 @@
 
 > 基于 Qt 6 的上位机软件，通过串口/TCP 实时采集下位机（ESP32/STM32/PLC）的传感器数据并绘制 8 通道波形，同时支持在线调节 PID 参数。配套 ESP32 测试固件，无需真实机器人即可完整演示。
 
+![RobotDebug 演示](docs/assets/robotdebug-demo.gif)
+
 ---
 
 ## 功能特性
 
 ### 实时数据采集与可视化
-- **8 通道实时波形**：基于 QCustomPlot，50Hz 刷新率，支持拖拽缩放
-- **双通道冗余通信**：串口（QSerialPort）与 TCP（QTcpServer）同时支持，自动切换
+- **8 通道实时波形**：基于 QCustomPlot，支持拖拽缩放；演示/测试数据以 50Hz 生成，绘图区以 10fps 重绘
+- **串口/TCP 双链路**：分别使用独立协议解析器；发送时优先串口，串口不可用时使用已连接的 TCP 客户端
 - **帧率统计**：状态栏实时显示接收帧率（fps）和活跃连接
 
 ### PID 参数在线调节
 - **三环串级 PID**：位置环 / 速度环 / 电流环，每环 5 个参数（Kp/Ki/Kd/target/limit）
 - **SpinBox + Slider 联动**：滑块拖动即时改变参数，数值精确可控
-- **一键发送**：参数打包成二进制帧，通过串口/TCP 发送到下位机立即生效
+- **一键发送**：参数打包成二进制帧，并提交到当前活跃的串口或 TCP 链路
 - **配置持久化**：参数保存到 `config.json`，下次启动自动加载
 
 ### 工程化设计
 - **分层架构**：protocol / communication / config / data / ui 五层解耦
 - **多线程**：串口和 TCP 各自运行在独立 QThread，主线程只管 UI
 - **协议校验**：帧头 + 长度 + 异或校验和，抗噪声能力强
-- **日志面板**：彩色分级日志（INFO/WARN/ERROR/DATA），带时间戳，支持导出
+- **日志面板**：彩色分级日志（INFO/WARN/ERROR/DATA/DEBUG），带时间戳并限制最大显示行数
 
 ### 演示模式
 - 无需下位机即可运行，内置 50Hz 正弦波模拟数据
@@ -31,7 +33,11 @@
 
 ## 截图
 
-> 在此插入软件运行截图
+| 初始化界面 | 演示模式 |
+|:--:|:--:|
+| ![初始化界面](docs/assets/robotdebug-main.png) | ![演示模式](docs/assets/robotdebug-demo.png) |
+
+![ESP32 串口联调与诊断日志](docs/assets/robotdebug-device.png)
 
 软件主界面分为三个区域：
 - **上半部分左侧**：8 通道实时波形（QCustomPlot）
@@ -55,7 +61,7 @@
 │  │  ┌─ WaveformView ────┐  ┌─ ParameterPanel ──────────┐  │   │
 │  │  │   QCustomPlot     │  │  位置环│速度环│电流环      │  │   │
 │  │  │   8条曲线         │  │  Kp: [=====] 1.00        │  │   │
-│  │  │   深色背景         │  │  Ki: [=====] 0.10        │  │   │
+│  │  │   浅色背景         │  │  Ki: [=====] 0.10        │  │   │
 │  │  │   缩放/拖拽        │  │  Kd: [=====] 0.01        │  │   │
 │  │  └───────────────────┘  └────────────────────────────┘  │   │
 │  └─────────────────────────────────────────────────────────┘   │
@@ -80,8 +86,9 @@
 │       ├── TcpThread ────── TcpWorker ────── QTcpServer       │
 │       │     (子线程)        (活在子线程)    (TCP监听/收发)     │
 │       │                                                       │
-│       └── ProtocolParser（在主线程）                           │
-│             ↑ 两个 Worker 的 dataReceived 信号 → feedData()   │
+│       ├── ProtocolParser（串口实例，主线程）                    │
+│       └── ProtocolParser（TCP实例，主线程）                     │
+│             ↑ 两个 Worker 分别维护自己的字节流拼帧状态          │
 │             ↓ dataFrameReady 信号 → MainWindow → WaveformView │
 │                                                               │
 └───────────────────────────────────────────────────────────────┘
@@ -90,10 +97,10 @@
 ### 数据流
 
 ```
-下位机发数据 → QSerialPort::readyRead
-  → SerialWorker::onReadyRead()           [子线程]
+下位机发数据 → QSerialPort::readyRead / QTcpSocket::readyRead
+  → SerialWorker / TcpWorker              [子线程]
   → emit dataReceived(QByteArray)
-  → ProtocolParser::feedData(data)         [主线程]
+  → 对应链路的 ProtocolParser::feedData()  [主线程]
   → ProtocolParser 内部拼帧、校验
   → emit dataFrameReady(cmd, channels)
   → MainWindow::onDataFrame(cmd, channels) [主线程]
@@ -133,6 +140,11 @@ RobotDebug/
 │   └── logpanel.h/cpp/ui           # 日志面板
 │
 ├── qcustomplot.h/cpp           # QCustomPlot 第三方绘图库
+│
+├── tests/                      # QtTest 核心测试
+│
+├── docs/                       # 开发指南与 README 素材
+│   └── assets/                     # 截图和演示 GIF
 │
 └── esp32_test/                 # ESP32 下位机测试固件
     ├── robot_esp32_test/           # 完整版（串口+WiFi+TCP）
@@ -180,9 +192,9 @@ RobotDebugTests.exe
 #### 运行
 
 ```bash
-# 编译产物在 build/ 目录下
+# 编译产物位于 Qt Creator 的构建目录，或命令行构建目录的 debug/release 子目录
 # config.json 会被 QMAKE_POST_LINK 自动复制到构建目录
-./build/Desktop_Qt_6_11_1_MinGW_64_bit-Debug/debug/RobotDebug.exe
+./release/RobotDebug.exe
 ```
 
 ### 方式三：配合 ESP32 下位机联调
@@ -300,12 +312,18 @@ for (byte b : data) chksum ^= b;
 
 ---
 
+## AI 辅助开发说明
+
+本项目在需求梳理、代码审查、边界条件分析和测试用例补充过程中使用了 AI 辅助；系统架构、核心实现、设备联调、测试验证和结果确认由作者完成。
+
+---
+
 ## 开发指南
 
 详细开发文档见：
-- `README_开发指南_01_架构总览.md` — 架构与设计思路
-- `README_开发指南_02_逐个文件详解.md` — 每个文件的实现细节
-- `README_开发指南_03_完整代码参考.md` — 完整代码清单
+- [架构总览](docs/README_开发指南_01_架构总览.md) — 架构与设计思路
+- [逐个文件详解](docs/README_开发指南_02_逐个文件详解.md) — 各模块的实现说明
+- [完整代码参考](docs/README_开发指南_03_完整代码参考.md) — 开发过程中的代码参考；当前实现以仓库源代码为准
 
 ### 多线程铁律
 
@@ -342,7 +360,7 @@ for (byte b : data) chksum ^= b;
 
 本项目使用 **GPL v3** 许可证（因 QCustomPlot 库为 GPL）。
 
-详见 [GPL.txt](GPL.txt)。
+详见 [LICENSE](LICENSE)。
 
 ---
 
